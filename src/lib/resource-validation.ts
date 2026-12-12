@@ -13,7 +13,17 @@ export type ResourceRecord = {
   category: string;
   notes: string;
   readingStatus: ResourceReadingStatus;
+  tags: string[];
   createdAt: string;
+};
+
+export type ResourceSubmitValues = {
+  title: string;
+  url: string;
+  category: string;
+  notes: string;
+  readingStatus: ResourceReadingStatus;
+  tags: string[];
 };
 
 export type ResourceFieldErrorKey =
@@ -21,13 +31,15 @@ export type ResourceFieldErrorKey =
   | "urlEmpty"
   | "urlFormat"
   | "categoryEmpty"
-  | "readingStatusInvalid";
+  | "readingStatusInvalid"
+  | "tagsInvalid";
 
 export type ResourceFieldErrors = {
   title?: ResourceFieldErrorKey;
   url?: ResourceFieldErrorKey;
   category?: ResourceFieldErrorKey;
   readingStatus?: ResourceFieldErrorKey;
+  tags?: ResourceFieldErrorKey;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,11 +65,19 @@ export function isValidResourceUrl(value: string): boolean {
   return parsed.protocol === "http:" || parsed.protocol === "https:";
 }
 
+export function parseTagInput(value: string): string[] {
+  return value
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0);
+}
+
 export function validateResourceInput(input: {
   title: string;
   url: string;
   category: string;
   readingStatus: string;
+  tags?: unknown;
 }): ResourceFieldErrors {
   const errors: ResourceFieldErrors = {};
 
@@ -75,6 +95,16 @@ export function validateResourceInput(input: {
   if (!isResourceReadingStatus(input.readingStatus)) {
     errors.readingStatus = "readingStatusInvalid";
   }
+  if (input.tags !== undefined) {
+    if (
+      !Array.isArray(input.tags) ||
+      input.tags.some(
+        (tag) => typeof tag !== "string" || tag.trim().length === 0,
+      )
+    ) {
+      errors.tags = "tagsInvalid";
+    }
+  }
 
   return errors;
 }
@@ -83,13 +113,14 @@ export function isResourceRecord(value: unknown): value is ResourceRecord {
   if (!isRecord(value)) return false;
   const keys = Object.keys(value).sort();
   if (
-    keys.length !== 7 ||
+    keys.length !== 8 ||
     keys.join(",") !==
-      "category,createdAt,id,notes,readingStatus,title,url"
+      "category,createdAt,id,notes,readingStatus,tags,title,url"
   ) {
     return false;
   }
-  const { id, title, url, category, notes, readingStatus, createdAt } = value;
+  const { id, title, url, category, notes, readingStatus, tags, createdAt } =
+    value;
   return (
     typeof id === "string" &&
     id.length > 0 &&
@@ -101,6 +132,8 @@ export function isResourceRecord(value: unknown): value is ResourceRecord {
     category.trim().length > 0 &&
     typeof notes === "string" &&
     isResourceReadingStatus(readingStatus) &&
+    Array.isArray(tags) &&
+    tags.every((tag) => typeof tag === "string" && tag.trim().length > 0) &&
     typeof createdAt === "string" &&
     createdAt.length > 0 &&
     !Number.isNaN(Date.parse(createdAt))

@@ -118,6 +118,18 @@ export default function ResourceCard({
           {resource.notes}
         </p>
       )}
+      {resource.tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {resource.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button type="button" onClick={onStartEdit} disabled={disabled} className={buttonClassName}>
           {dict.edit}

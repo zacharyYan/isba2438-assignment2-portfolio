@@ -3,8 +3,10 @@
 import { useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import {
+  parseTagInput,
   validateResourceInput,
   type ResourceFieldErrors,
+  type ResourceSubmitValues,
 } from "@/lib/resource-validation";
 import ResourceItemFields, {
   type ResourceDraftValues,
@@ -18,6 +20,7 @@ const emptyDraft: ResourceDraftValues = {
   category: "",
   notes: "",
   readingStatus: "to-read",
+  tagsText: "",
 };
 
 export default function ResourceAddForm({
@@ -29,7 +32,7 @@ export default function ResourceAddForm({
   dict: ResourcesDict;
   pending: boolean;
   serverErrors: ResourceFieldErrors;
-  onSubmit: (values: ResourceDraftValues) => void;
+  onSubmit: (values: ResourceSubmitValues) => void;
 }) {
   const [values, setValues] = useState<ResourceDraftValues>(emptyDraft);
   const [clientErrors, setClientErrors] = useState<ResourceFieldErrors>({});
@@ -38,18 +41,24 @@ export default function ResourceAddForm({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateResourceInput(values);
+    const { tagsText, ...rest } = values;
+    const payload: ResourceSubmitValues = {
+      ...rest,
+      tags: parseTagInput(tagsText),
+    };
+    const nextErrors = validateResourceInput(payload);
     if (
       nextErrors.title ||
       nextErrors.url ||
       nextErrors.category ||
-      nextErrors.readingStatus
+      nextErrors.readingStatus ||
+      nextErrors.tags
     ) {
       setClientErrors(nextErrors);
       return;
     }
     setClientErrors({});
-    onSubmit(values);
+    onSubmit(payload);
   }
 
   return (

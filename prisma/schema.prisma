@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReadingStatus {
+  TO_READ
+  READING
+  COMPLETED
+}
+
+model Resource {
+  id            String        @id @default(uuid())
+  title         String
+  url           String
+  notes         String
+  readingStatus ReadingStatus @default(TO_READ)
+  categoryId    String
+  category      Category      @relation(fields: [categoryId], references: [id])
+  tags          ResourceTag[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([categoryId])
+}
+
+model Category {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  resources Resource[]
+}
+
+model Tag {
+  id        String        @id @default(uuid())
+  name      String        @unique
+  resources ResourceTag[]
+}
+
+model ResourceTag {
+  resourceId String
+  tagId      String
+  assignedAt DateTime @default(now())
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, tagId])
+}

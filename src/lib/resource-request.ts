@@ -7,6 +7,7 @@ export type ResourceRequestValues = {
   category: string;
   notes: string;
   readingStatus: string;
+  tags?: string[];
 };
 
 export type ResourceRequestParseResult =
@@ -26,6 +27,7 @@ const allowedFields = new Set([
   "category",
   "notes",
   "readingStatus",
+  "tags",
 ]);
 
 export function parseResourceRequest(raw: unknown): ResourceRequestParseResult {
@@ -38,13 +40,14 @@ export function parseResourceRequest(raw: unknown): ResourceRequestParseResult {
       return { ok: false, reason: "unexpected-field" };
     }
   }
-  const { title, url, category, notes, readingStatus } = record;
+  const { title, url, category, notes, readingStatus, tags } = record;
   if (
     typeof title !== "string" ||
     typeof url !== "string" ||
     typeof category !== "string" ||
     typeof readingStatus !== "string" ||
-    (notes !== undefined && typeof notes !== "string")
+    (notes !== undefined && typeof notes !== "string") ||
+    (tags !== undefined && !Array.isArray(tags))
   ) {
     return { ok: false, reason: "invalid-types" };
   }
@@ -55,6 +58,9 @@ export function parseResourceRequest(raw: unknown): ResourceRequestParseResult {
     notes: typeof notes === "string" ? notes : "",
     readingStatus,
   };
+  if (Array.isArray(tags)) {
+    values.tags = tags;
+  }
   const errors = validateResourceInput(values);
   if (Object.keys(errors).length > 0) {
     return { ok: false, reason: "invalid-fields", errors };

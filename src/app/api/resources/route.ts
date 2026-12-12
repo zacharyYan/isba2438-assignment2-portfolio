@@ -56,6 +56,7 @@ export async function POST(request: Request) {
       category: parsed.values.category.trim(),
       notes: parsed.values.notes,
       readingStatus: parsed.values.readingStatus as ResourceReadingStatus,
+      tags: parsed.values.tags ?? [],
     });
     logApiRequest("POST", ROUTE, 201);
     return NextResponse.json({ status: "success", resource }, { status: 201 });

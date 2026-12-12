@@ -5,7 +5,7 @@ A personal portfolio website built for **Assignment 2**, using **Next.js 16 (App
 - **Part 1** (routes, projects, Server Action form, bilingual UI) is the committed historical version at [commit `233736ac481141eb0384c19db698744c55951772`](https://github.com/zacharyYan/isba2438-assignment2-portfolio/tree/233736ac481141eb0384c19db698744c55951772).
 - **Part 2** (API contact form, blog management/list/detail) is developed on the `codex/assignment2-part2` branch on top of that commit. This version includes Part 2; historical development checkpoints were not committed at the time they were produced.
 
-**This project is a local demo only — there is no public deployment and no authentication.** Part 2 has no `/admin` login or rate limiting; it is meant to be run on a local machine for the course demo.
+**This project is a local demo only — there is no public deployment and no authentication.** Part 2 has no `/admin` login or rate limiting; it is meant to be run on a local machine for the course demo. Assignment 3 (branch `assignment-3`) adds a Prisma + PostgreSQL backing for the resources domain under Docker Compose — see [Assignment 3 — Resources on PostgreSQL](#assignment-3--resources-on-postgresql-docker-compose).
 
 ## Requirements & Commands
 
@@ -153,6 +153,8 @@ Status contract: `201` create · `200` update/delete · `400` validation or inva
 | `projects.json` | bilingual `{slug, title/summary/description/role {zh,en}, techStack[], year?, links?, featured?}` |
 | `resources.json` | `{id, title, url, category, notes, readingStatus, createdAt}` |
 
+On `assignment-3` the resources domain no longer reads this file — live resources live in PostgreSQL (see the Assignment 3 section below); the file and its seed remain only for the historical JSON flow.
+
 ### Interview planner (LocalStorage)
 
 - Versioned key `portfolio.interview-planner.v1`, payload `{version: 1, items: [{id, topic, targetDate, notes, status}]}` with `status` ∈ `pending`/`completed`
@@ -162,7 +164,7 @@ Status contract: `201` create · `200` update/delete · `400` validation or inva
 
 ### Security & demo scope
 
-Local course demo only — no database, no authentication, no cloud services. Contact records contain private messages: do not deploy this as-is, and do not show real contact content in demos or recordings (the isolated demo setup seeds synthetic data only, with contacts empty).
+Local course demo only — no authentication, no cloud services; apart from the Assignment 3 resources domain (PostgreSQL in Docker, see the section below) all other domains still use local JSON files. Contact records contain private messages: do not deploy this as-is, and do not show real contact content in demos or recordings (the isolated demo setup seeds synthetic data only, with contacts empty).
 
 ### Reproducing the tests (in order)
 
@@ -170,11 +172,97 @@ Local course demo only — no database, no authentication, no cloud services. Co
 npm run lint                 # exit 0
 npm run build                # exit 0 (includes type checking)
 npm run test:planner-storage # mock Storage isolation: empty / bad JSON / bad structure / bad items / duplicate ids / disabled read / quota write — 24 assertions, exit 0
-npm run test:resources-api   # isolated temp cwd + port 3177: resources CRUD, invalid input, corrupt-file protection, restart persistence, 201 logs — 58 assertions, exit 0
+RESOURCES_TEST_URL=http://127.0.0.1:3103 npm run test:resources-api # Assignment 3 HTTP acceptance against a running stack
 npm run test:crud-api        # isolated temp cwd + port 3188: contacts/blogs/projects CRUD, public-page sync, legacy endpoint compatibility, restart persistence — 66 assertions, exit 0
 ```
 
-Each integration script spawns its server with an explicit child-process `cwd` (a fresh `mkdtemp` directory), verifies where writes actually land before mutating anything, and never touches the real `data/`. Failing assertions exit non-zero.
+`test:crud-api` starts its server in a temporary directory and checks that writes land there. Failing assertions exit non-zero.
+
+## Assignment 3 — Resources on PostgreSQL (Docker Compose)
+
+Branch `assignment-3` moves the **learning resources domain** from the JSON file store to **PostgreSQL via Prisma**, with both the database and the app running under Docker Compose. Contacts, blogs and projects remain on their JSON stores.
+
+- Schema (`prisma/schema.prisma`): four related models — `Resource` (N:1 → `Category`), `Tag`, the `ResourceTag` join table (composite primary key, cascading deletes on both sides), plus a `ReadingStatus` enum mapped at the store boundary to the API's `to-read`/`reading`/`completed`
+- Migration: `prisma/migrations/20261212000204_init`, applied by the app container at startup via `prisma migrate deploy`
+- The API returns a category name, a reading status, and an array of tag names. The store resolves categories and tags by name and persists their relations in PostgreSQL.
+- **Legacy PUT compatibility**: omitting `tags` in `PUT /api/resources/[id]` preserves the existing tag links; an explicit `tags: []` clears them
+- Concurrency: creates/updates referencing the same new category or tag name retry once-per-attempt on the Postgres unique violation (`P2002`), so parallel writers converge on a single shared row instead of failing
+- All four request validations are unchanged (title/url/category/readingStatus error keys) plus a new `tagsInvalid` key; validation still happens before any write, and Prisma nested writes run in a transaction, so a rejected or failed submission leaves no orphan `Category`/`Tag` rows
+
+### Environment variables
+
+Commit-safe sample in `.env.example` (`.env` itself is gitignored):
+
+```bash
+DATABASE_URL="postgresql://portfolio:portfolio@127.0.0.1:5432/portfolio"   # host-side prisma CLI / npm run db:seed
+DATABASE_URL="postgresql://portfolio:portfolio@db:5432/portfolio"          # inside Docker — set by docker-compose.yml
+```
+
+The compose file publishes the app on `127.0.0.1:${APP_PORT:-3000}:3000` (the container always listens on 3000) and Postgres on `127.0.0.1:5432`.
+
+### Starting from a clean directory
+
+```bash
+npm ci                                        # host-side deps: eslint, tests, prisma CLI
+cp .env.example .env                          # only needed for host-side prisma/seed commands
+APP_PORT=3103 docker compose up --build -d --wait # starts both services, runs migrations and waits for HTTP readiness
+docker compose exec app npm run db:seed       # optional: insert the committed demo samples
+open http://127.0.0.1:3103/en/resources
+```
+
+Container startup runs **only** `prisma migrate deploy` and `next start`. The seed (`npm run db:seed` on the host with `.env`, or the `docker compose exec` form above) is an explicit, repeatable command: it upserts the committed demo resources with **fixed IDs** inside **one transaction**, filling `Category`, `Tag` and `ResourceTag` rows, and never overwrites existing rows — so deleted samples stay deleted across restarts and re-runs are always safe.
+
+### Verifying invalid input (API 400 contract)
+
+```bash
+curl -s -X POST http://127.0.0.1:3103/api/resources -H 'content-type: application/json' \
+  -d '{"title":"  ","url":"https://example.com","category":"C","readingStatus":"reading"}'
+# -> {"status":"validation-error","errors":{"title":"titleEmpty"}}
+
+curl -s -X POST http://127.0.0.1:3103/api/resources -H 'content-type: application/json' \
+  -d '{"title":"T","url":"ftp://example.com","category":"C","readingStatus":"reading"}'
+# -> errors: {"url":"urlFormat"}
+
+curl -s -X POST http://127.0.0.1:3103/api/resources -H 'content-type: application/json' \
+  -d '{"title":"T","url":"https://example.com","category":"","readingStatus":"reading"}'
+# -> errors: {"category":"categoryEmpty"}
+
+curl -s -X POST http://127.0.0.1:3103/api/resources -H 'content-type: application/json' \
+  -d '{"title":"T","url":"https://example.com","category":"C","readingStatus":"done"}'
+# -> errors: {"readingStatus":"readingStatusInvalid"}
+
+curl -s -X POST http://127.0.0.1:3103/api/resources -H 'content-type: application/json' \
+  -d '{"title":"T","url":"https://example.com","category":"C","readingStatus":"reading","tags":["ok","   "]}'
+# -> errors: {"tags":"tagsInvalid"}
+
+curl -s -X POST http://127.0.0.1:3103/api/resources -H 'content-type: application/json' -d '{not-json'
+# -> {"status":"invalid-request","reason":"invalid-json"}
+
+curl -s -X PUT http://127.0.0.1:3103/api/resources/no-such-id -H 'content-type: application/json' \
+  -d '{"title":"T","url":"https://example.com","category":"C","readingStatus":"reading"}'
+# -> 404 {"status":"not-found"}
+```
+
+None of these write anything; a rejected submission leaves the row counts of `Resource`/`Category`/`Tag`/`ResourceTag` unchanged.
+
+### Verifying persistence across restarts (named volume kept)
+
+```bash
+curl -s http://127.0.0.1:3103/api/resources   # 1. note an existing record (or create one via the page)
+docker compose down                           # 2. stop WITHOUT removing the pgdata volume
+APP_PORT=3103 docker compose up -d --wait     # 3. recreate both containers and wait for HTTP readiness
+curl -s http://127.0.0.1:3103/api/resources   # 4. the record is still there — same id, same createdAt
+```
+
+`docker compose restart app` restarts the Next.js process while PostgreSQL stays online. Use `docker compose down` as shown above to verify that recreating both containers preserves the records in `pgdata`.
+
+### Acceptance test against a running stack
+
+```bash
+RESOURCES_TEST_URL=http://127.0.0.1:3103 npm run test:resources-api
+```
+
+Run the script against a disposable local stack. It takes the target URL as an argument or from `RESOURCES_TEST_URL` and covers CRUD, the 400/404 responses, tag validation, legacy-PUT compatibility, and parallel writes that reference the same category and tag. It deletes the resource entries it creates. PostgreSQL retains shared category and tag rows for reuse.
 
 ## Related Documents
 

@@ -66,6 +66,7 @@ export async function PUT(request: Request, context: Context) {
       category: parsed.values.category.trim(),
       notes: parsed.values.notes,
       readingStatus: parsed.values.readingStatus as ResourceReadingStatus,
+      tags: parsed.values.tags,
     });
     logApiRequest("PUT", ROUTE, 200);
     return NextResponse.json({ status: "success", resource });

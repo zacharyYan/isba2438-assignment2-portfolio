@@ -15,6 +15,7 @@ export type ResourceDraftValues = {
   category: string;
   notes: string;
   readingStatus: ResourceReadingStatus;
+  tagsText: string;
 };
 
 const inputClassName =
@@ -133,6 +134,31 @@ export default function ResourceItemFields({
           onChange={(event) => onChange({ notes: event.target.value })}
           className={inputClassName}
         />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor={`${idPrefix}-tags`}
+          className="text-sm font-medium text-zinc-900 dark:text-zinc-50"
+        >
+          {dict.formTags}
+        </label>
+        <input
+          id={`${idPrefix}-tags`}
+          name="tags"
+          type="text"
+          value={values.tagsText}
+          placeholder={dict.formTagsPlaceholder}
+          onChange={(event) => onChange({ tagsText: event.target.value })}
+          aria-invalid={Boolean(errors.tags)}
+          aria-describedby={errors.tags ? `${idPrefix}-tags-error` : undefined}
+          className={inputClassName}
+        />
+        {errors.tags && (
+          <p id={`${idPrefix}-tags-error`} className="text-sm text-red-600 dark:text-red-400">
+            {dict.errors[errors.tags]}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-1.5">

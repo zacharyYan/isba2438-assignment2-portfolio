@@ -238,7 +238,7 @@ const en: Dictionary = {
   resources: {
     title: "Learning Resources",
     intro:
-      "Collect learning resources and track reading progress. Data lives in a local JSON file on the server, read and written through the API, and stays accurate across refreshes.",
+      "Collect learning resources and track reading progress and tags. Data lives in a PostgreSQL database, read and written through the API, and stays accurate across refreshes.",
     loading: "Loading…",
     listError: "Loading the resources failed. Check the local server and retry.",
     retry: "Retry",
@@ -251,6 +251,8 @@ const en: Dictionary = {
     formCategoryPlaceholder: "e.g. Docs / Course / Paper",
     formNotes: "Notes (optional)",
     formNotesPlaceholder: "Why it is worth reading, progress, takeaways…",
+    formTags: "Tags (optional, comma-separated)",
+    formTagsPlaceholder: "e.g. react, api, database",
     formStatus: "Reading status",
     add: "Add resource",
     statusToRead: "To read",
@@ -283,6 +285,7 @@ const en: Dictionary = {
         "URL must start with http:// or https:// and be a valid URL",
       categoryEmpty: "Category cannot be empty (after trimming whitespace)",
       readingStatusInvalid: "Reading status is invalid",
+      tagsInvalid: "Tags must be comma-separated non-empty text",
     },
   },
   errors: {

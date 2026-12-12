@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import {
+  parseTagInput,
   validateResourceInput,
   type ResourceFieldErrors,
   type ResourceRecord,
+  type ResourceSubmitValues,
 } from "@/lib/resource-validation";
 import ResourceAddForm from "./ResourceAddForm";
 import ResourceCard from "./ResourceCard";
@@ -49,6 +51,7 @@ function isFieldErrors(value: unknown): value is ResourceFieldErrors {
     "urlFormat",
     "categoryEmpty",
     "readingStatusInvalid",
+    "tagsInvalid",
   ];
   return Object.values(value as Record<string, unknown>).every(
     (key) => typeof key === "string" && known.includes(key),
@@ -105,6 +108,7 @@ export default function ResourceBoard({ dict }: { dict: ResourcesDict }) {
       category: resource.category,
       notes: resource.notes,
       readingStatus: resource.readingStatus,
+      tagsText: resource.tags.join(", "),
     });
     setEditErrors({});
     setConfirmingDeleteId(null);
@@ -118,7 +122,7 @@ export default function ResourceBoard({ dict }: { dict: ResourcesDict }) {
   }, []);
 
   const handleAdd = useCallback(
-    async (values: ResourceDraftValues) => {
+    async (values: ResourceSubmitValues) => {
       setPending(true);
       setFeedback({ kind: "idle" });
       let response: Response;
@@ -166,12 +170,18 @@ export default function ResourceBoard({ dict }: { dict: ResourcesDict }) {
 
   const handleEditSave = useCallback(async () => {
     if (editingId === null || draft === null) return;
-    const clientErrors = validateResourceInput(draft);
+    const { tagsText, ...rest } = draft;
+    const payload: ResourceSubmitValues = {
+      ...rest,
+      tags: parseTagInput(tagsText),
+    };
+    const clientErrors = validateResourceInput(payload);
     if (
       clientErrors.title ||
       clientErrors.url ||
       clientErrors.category ||
-      clientErrors.readingStatus
+      clientErrors.readingStatus ||
+      clientErrors.tags
     ) {
       setEditErrors(clientErrors);
       return;
@@ -183,7 +193,7 @@ export default function ResourceBoard({ dict }: { dict: ResourcesDict }) {
       response = await fetch(`/api/resources/${encodeURIComponent(editingId)}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify(payload),
       });
     } catch {
       setFeedback({ kind: "network-error" });

@@ -8,6 +8,9 @@
     "start": "next start -H 127.0.0.1",
     "seed:blogs": "node scripts/seed-blogs.mjs",
     "seed:resources": "node scripts/seed-resources.mjs",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "node scripts/seed-resources-db.mjs",
+    "start:docker": "next start -H 0.0.0.0 -p 3000",
     "seed:projects": "node scripts/seed-projects.mjs",
     "test:planner-storage": "node scripts/test-planner-storage.mjs",
     "test:resources-api": "node scripts/test-resources-api.mjs",
@@ -15,7 +18,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "next": "16.4.5",
+    "prisma": "^6.19.3",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
